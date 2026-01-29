@@ -1,0 +1,25 @@
+{
+  "name": "socket-chat-example",
+  "version": "1.0.0",
+  "description": "Socket.IO Application",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "nodemon index.js"
+  },
+  "keywords": ["node", "express", "websocket", "socket.io", "cluster", "sqlite", "chat"],
+  "author": "Matias Saavedra [https://github.com/MatiasSaavedra7]",
+  "license": "ISC",
+  "dependencies": {
+    "@socket.io/cluster-adapter": "^0.3.0",
+    "dotenv": "^17.2.3",
+    "express": "^5.2.1",
+    "socket.io": "^4.8.3",
+    "sqlite": "^5.1.1",
+    "sqlite3": "^5.0.2"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.11"
+  }
+}

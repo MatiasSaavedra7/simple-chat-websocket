@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <title>Socket.IO Chat</title>
+    <style>
+      body { margin: 0; padding-bottom: 3rem; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+
+      #header { position: fixed; top: 0; left: 0; right: 0; background: rgba(255, 255, 255, 0.95); padding: 0.5rem 1rem; border-bottom: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center; z-index: 100; backdrop-filter: blur(10px); }
+      #online-count { font-weight: bold; color: #4caf50; }
+
+      #form { background: rgba(0, 0, 0, 0.15); padding: 0.25rem; position: fixed; bottom: 0; left: 0; right: 0; display: flex; height: 3rem; box-sizing: border-box; backdrop-filter: blur(10px); }
+      #input { border: none; padding: 0 1rem; flex-grow: 1; border-radius: 2rem; margin: 0.25rem; }
+      #input:focus { outline: none; }
+      #form > button { background: #333; border: none; padding: 0 1rem; margin: 0.25rem; border-radius: 3px; outline: none; color: #fff; }
+
+      #messages { list-style-type: none; margin: 3rem 0 3rem 0; padding: 0; display: flex; flex-direction: column; }
+      #messages > li { padding: 0.5rem 1rem; margin: 0.25rem 1rem; border-radius: 1rem; max-width: 70%; word-wrap: break-word; }
+      
+      .my-message { align-self: flex-end; background: #007bff; color: white; border-bottom-right-radius: 0; }
+      .other-message { align-self: flex-start; background: #efefef; color: black; border-bottom-left-radius: 0; }
+      
+      .meta { font-size: 0.75rem; margin-bottom: 0.25rem; opacity: 0.8; display: flex; justify-content: space-between; gap: 1rem; }
+      .timestamp { font-size: 0.7rem; }
+      .my-message .meta { flex-direction: row-reverse; }
+    </style>
+  </head>
+  <body>
+    <div id="header">
+      <span>Simple Chat</span>
+      <span id="username"></span>
+      <span id="online-count">Online: 0</span>
+    </div>
+
+    <ul id="messages"></ul>
+    <form id="form" action="">
+      <input id="input" autocomplete="off" placeholder="Type a message..." /><button>Send</button>
+      <button id="toggle-btn">Disconnect</button>
+    </form>
+  </body>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    let counter = 0;
+
+    const username = document.getElementById("username");
+    
+    // Solicitar el nickname al usuario (o asignar uno generico si no ingresa nada)
+    const myUsername = prompt("Ingrese su nickname") || "Guest-" + Math.floor(Math.random() * 1000);
+
+    // Mostrar el nickname en el header
+    username.textContent = myUsername;
+
+    // Inicializar la conexion de Socket.IO
+    const socket = io({
+      // Autenticacion inicial: enviamos el ultimo offset conocido para recuperacion
+      auth: {
+        serverOffset: 0
+      },
+      // Habilitar reintentos en caso de fallo de conexion
+      ackTimeout: 10000,
+      retries: 3,
+    });
+
+    // Referencias a elementos del DOM
+    const form = document.getElementById("form");
+    const input = document.getElementById("input");
+    const messages = document.getElementById("messages");
+    const onlineCount = document.getElementById("online-count");
+
+    // Manejar el envio del formulario de chat
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+
+      if (input.value) {
+        // Calcular un offset unico para el cliente para evitar duplicados
+        const clientOffset = `${socket.id}-${counter++}`;
+        
+        // Enviar evento "chat message" al servidor con el contenido, offset y usuario
+        socket.emit("chat message", input.value, clientOffset, myUsername);
+        
+        // Limpiar el campo de entrada
+        input.value = "";
+      }
+    });
+
+    // Escuchar mensajes entrantes del servidor
+    socket.on("chat message", (message, serverOffset, username, timestamp) => {
+      const item = document.createElement("li");
+      
+      // Determinar si el mensaje es mio para aplicar estilos diferentes
+      const isMe = username === myUsername;
+      item.classList.add(isMe ? 'my-message' : 'other-message');
+
+      // Formatear la hora del mensaje
+      const timeStr = timestamp ? new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+
+      // Crear y estructurar el contenido (metadata y texto)
+      const metaDiv = document.createElement("div");
+      metaDiv.className = "meta";
+      metaDiv.innerHTML = `<strong>${username || 'Anon'}</strong> <span class="timestamp">${timeStr}</span>`;
+      
+      const textDiv = document.createElement("div");
+      textDiv.textContent = message;
+
+      item.appendChild(metaDiv);
+      item.appendChild(textDiv);
+
+      // Agregar mensaje a la lista y hacer scroll al final
+      messages.appendChild(item);
+      window.scrollTo(0, document.body.scrollHeight);
+      
+      // Actualizar el offset del servidor para saber hasta donde hemos leido
+      socket.auth.serverOffset = serverOffset;
+    });
+
+    // Actualizar el contador de usuarios online en tiempo real
+    socket.on("user count", (count) => {
+      onlineCount.textContent = `Online: ${count}`;
+    });
+
+    // Logica para el boton de Conectar/Desconectar manualmente
+    const toggleButton = document.getElementById("toggle-btn");
+
+    toggleButton.addEventListener("click", (e) => {
+      e.preventDefault();
+      
+      if (socket.connected) {
+        toggleButton.innerText = "Connect";
+        socket.disconnect();
+      } else {
+        toggleButton.innerText = "Disconnect";
+        socket.connect();
+      }
+    });
+
+  </script>
+</html>
